@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 
 const sortBy = ref('subject')
 const sortOrder = ref('ascending')
@@ -9,6 +9,8 @@ const showCart = ref(false)
 const customerName = ref('')
 const customerPhone = ref('')
 const orderSubmitted = ref(false)
+
+
 
 const cartTotal = computed(() => {
   return cart.value.reduce((total, lesson) => {
@@ -24,98 +26,92 @@ const isPhoneValid = computed(() => {
   return /^[0-9]+$/.test(customerPhone.value)
 })
 
-const lessons = ref([
-  {
-    id: 1001,
-    subject: 'Mathematics',
-    location: 'Hendon',
-    price: 250,
-    spaces: 10,
-    image: '/images/mathematics.jpg'
-  },
-  {
-    id: 1002,
-    subject: 'French',
-    location: 'CatHill',
-    price: 150,
-    spaces: 15,
-    image: '/images/mathematics.jpg'
-  },
-  {
-    id: 1003,
-    subject: 'Science',
-    location: 'Brent Cross',
-    price: 250,
-    spaces: 10,
-    image: '/images/science.jpg'
-  },
-    {
-    id: 1004,
-    subject: 'History',
-    location: 'Hendon',
-    price: 220,
-    spaces: 6,
-    image: '/images/history.jpg'
-  },
-  {
-    id: 1005,
-    subject: 'Geography',
-    location: 'Finchley',
-    price: 240,
-    spaces: 9,
-    image: '/images/geography.jpg'
-  },
-  {
-    id: 1006,
-    subject: 'Art',
-    location: 'Mill Hill',
-    price: 180,
-    spaces: 7,
-    image: '/images/art.jpg'
-  },
-  {
-    id: 1007,
-    subject: 'Music',
-    location: 'Hendon',
-    price: 280,
-    spaces: 5,
-    image: '/images/music.jpg'
-  },
-  {
-    id: 1008,
-    subject: 'Computer Science',
-    location: 'Finchley',
-    price: 320,
-    spaces: 10,
-    image: '/images/computerscience.jpg'
-  },
-  {
-    id: 1009,
-    subject: 'English',
-    location: 'Brent Cross',
-    price: 230,
-    spaces: 4,
-    image: '/images/english.jpg'
-  },
-  {
-    id: 1010,
-    subject: 'Drama',
-    location: 'Mill Hill',
-    price: 210,
-    spaces: 11,
-    image: '/images/drama.jpg'
+const lessons = ref([])
+const teachers = ref([])
+const selectedTeacherId = ref('')
+
+const searchQuery = ref('')
+
+async function fetchLessons() {
+  try {
+    const response = await fetch('https://after-school-backend-94r9.onrender.com/lessons')
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch lessons')
+    }
+
+    lessons.value = await response.json()
+  } catch (error) {
+    console.error('Error fetching lessons:', error)
   }
-])
+}
+
+
+async function fetchTeachers() {
+  try {
+    const response = await fetch('https://after-school-backend-94r9.onrender.com/teachers')
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch teachers')
+    }
+
+    teachers.value = await response.json()
+    alert(JSON.stringify(teachers.value))
+
+  } catch (error) {
+    console.error('Error fetching teachers:', error)
+  }
+}
+
+
+
+onMounted(() => {
+  fetchLessons()
+  fetchTeachers()
+})
+
+async function searchLessons() {
+  try {
+    if (!searchQuery.value.trim()) {
+      await fetchLessons()
+      return
+    }
+
+    const response = await fetch(
+      `https://after-school-backend-94r9.onrender.com/search?q=${encodeURIComponent(searchQuery.value)}`
+    )
+
+    if (!response.ok) {
+      throw new Error('Search failed')
+    }
+
+    lessons.value = await response.json()
+
+  } catch (error) {
+    console.error('Error searching lessons:', error)
+  }
+}
 
 const sortedLessons = computed(() => {
-  return [...lessons.value].sort((a, b) => {
+  let filteredLessons = [...lessons.value]
+
+  if (selectedTeacherId.value !== '') {
+    filteredLessons = filteredLessons.filter(
+      lesson => lesson.teacherId === Number(selectedTeacherId.value)
+    )
+  }
+
+
+  return filteredLessons.sort((a, b) => {
     let result
-    if(sortBy.value === 'subject' || sortBy.value === 'location'){
+
+    if (sortBy.value === 'subject' || sortBy.value === 'location') {
       result = a[sortBy.value].localeCompare(b[sortBy.value])
-    }else{
+    } else {
       result = a[sortBy.value] - b[sortBy.value]
     }
-    return sortOrder.value === 'ascending'? result : -result
+
+    return sortOrder.value === 'ascending' ? result : -result
   })
 })
 
@@ -133,8 +129,58 @@ function removeFromCart(index) {
   cart.value.splice(index, 1)
 }
 
-function checkout() {
-  orderSubmitted.value = true
+async function checkout() {
+  try {
+    const order = {
+      customerName: customerName.value,
+      customerPhone: customerPhone.value,
+      lessons: cart.value.map(lesson => ({
+        id: lesson.id,
+        subject: lesson.subject,
+        price: lesson.price
+      })),
+      total: cartTotal.value
+    }
+
+    const response = await fetch('https://after-school-backend-94r9.onrender.com/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(order)
+    })
+
+    if (!response.ok) {
+      throw new Error('Failed to submit order')
+    }
+
+    const uniqueLessons = [...new Set(cart.value.map(lesson => lesson.id))]
+
+    for (const id of uniqueLessons) {
+  const lesson = lessons.value.find(item => item.id === id)
+
+  const updateResponse = await fetch(`https://after-school-backend-94r9.onrender.com/lessons/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      attribute: 'spaces',
+      value: lesson.spaces
+    })
+  })
+
+  if (!updateResponse.ok) {
+    throw new Error('Failed to update lesson spaces')
+  }
+}
+
+    orderSubmitted.value = true
+
+  } catch (error) {
+    console.error('Error submitting order:', error)
+    alert('Something went wrong. Please try again.')
+  }
 }
 
 
@@ -142,102 +188,640 @@ function checkout() {
 </script>
 
 <template>
-<h1>After School Lessons</h1>
 
-<button @click="showCart = !showCart"
-:disabled="cart.length === 0">
-{{ showCart ? 'Back to Lessons' : 'Cart (' + cart.length + ')' }}
-</button>
+  <div class="app-container">
 
-<label for="sort">Sort lessons by:</label>
+    
+    
+<nav class="navbar">
+  <div class="logo" @click="showCart = false">
+    LearnSpace <span>✦</span>
+  </div>
 
-<select id="sort" v-model="sortBy">
-  <option value="subject">Subject</option>
-  <option value="location">Location</option>
-  <option value="price">Price</option>
-  <option value="spaces">Available spaces</option>
-</select>
+  <div class="nav-links">
+    <button
+      class="nav-link"
+      :class="{ active: !showCart }"
+      @click="showCart = false">
+      Home
+    </button>
 
-<label for="sortOrder">Sort direction:</label>
-<select id="sortOrder" v-model="sortOrder">
-<option value="ascending">Ascending</option>
-<option value="descending">Descending</option>
-</select>
+    <button
+      class="nav-link"
+      :class="{ active: !showCart }"
+      @click="showCart = false">
+      Explore Lessons
+    </button>
 
-<div v-if="!showCart">
-<div v-for="lesson in sortedLessons" :key="lesson.id">
-  <i class="fa-solid fa-book-open lesson-icon" aria-hidden="true"></i>
+    <button
+      class="cart-button"
+      :class="{ active: showCart }"
+      @click="showCart = true"
+      :disabled="cart.length === 0">
+      🛒 Cart ({{ cart.length }})
+    </button>
+  </div>
+</nav>
 
-  <img :src="lesson.image" :alt="lesson.subject" width="150">
-    <h2>{{ lesson.subject }}</h2>
-    <p>Location: {{ lesson.location }}</p>
-    <p>Price: Rs {{ lesson.price }}</p>
-    <p>Spaces available: {{ lesson.spaces }}</p>
-  
 
-  <button
-  @click="addToCart(lesson)"
-  :disabled="lesson.spaces === 0"
+    
+    <main v-if="!showCart">
+
+      <section class="hero">
+        <p class="eyebrow">LEARN • EXPLORE • GROW</p>
+        <h1>Discover something <span>new today!</span></h1>
+        <p>Explore exciting after-school lessons and develop skills that last a lifetime.</p>
+      </section>
+
+      
+      <section class="lessons-section">
+
+        <div class="section-heading">
+          <div>
+            <h2>Explore our lessons </h2>
+            <p>Find the perfect class for you.</p>
+          </div>
+
+          <div class="sorting">
+            <label for="sort">Sort by:</label>
+            <select id="sort" v-model="sortBy">
+              <option value="subject">Subject</option>
+              <option value="location">Location</option>
+              <option value="price">Price</option>
+              <option value="spaces">Available spaces</option>
+            </select>
+
+            <select id="sortOrder" v-model="sortOrder">
+              <option value="ascending">Ascending</option>
+              <option value="descending">Descending</option>
+            </select>
+          </div>
+        </div>
+
+
+<div class="search-container">
+  <input
+    type="text"
+    v-model="searchQuery"
+    @input="searchLessons"
+    placeholder="Search by subject, location, price..."
   >
-  Add to Cart
-  </button>
-  </div>
-  </div>
-  <div v-else>
-  <h2>Your Cart</h2>
+</div>
 
-  <p v-if="cart.length === 0">Your cart is empty.</p>
+<div class="teacher-filter">
+  <label for="teacher">Filter by teacher:</label>
 
-  <p>Total: Rs {{ cartTotal }}</p>
+  <select id="teacher" v-model="selectedTeacherId">
+    <option value="">All teachers</option>
 
-  <h3>Checkout</h3>
+    <option
+      v-for="teacher in teachers"
+      :key="teacher.id"
+      :value="teacher.id"
+    >
+      {{ teacher.firstName }} {{ teacher.lastName }}
+    </option>
+  </select>
+</div>
 
-<label for="custonpm.cmd run devmerName">Full Name:</label>
-<input
-  id="customerName"
-  type="text"
-  v-model="customerName"
-  placeholder="Enter your full name"
-/>
-<p v-if="customerName && !isNameValid">
-Please enter a name using letters only
+<p v-if="sortedLessons.length === 0" class="no-results">
+  No lessons found. Try another search.
 </p>
+        
+        <div class="lesson-grid">
+          <div class="lesson-card"
+            v-for="lesson in sortedLessons"
+            :key="lesson.id">
 
-<label for="customerPhone">Phone Number:</label>
-<input
-  id="customerPhone"
-  type="text"
-  v-model="customerPhone"
-  placeholder="Enter your phone number"
-/>
+           <div class="lesson-illustration">
+  <img
+    :src="`/images/${lesson.subject.toLowerCase().replaceAll(' ', '')}.jpg`"
+    :alt="lesson.subject"
+  >
+</div>
 
-<p v-if="customerPhone && !isPhoneValid">
-Please enter digits only for your phone number
-</p>
+            <div class="lesson-content">
+              <h3>{{ lesson.subject }}</h3>
+              <p> {{ lesson.location }}</p>
 
-<button @click="checkout"
-  :disabled="cart.length === 0 || !isNameValid || !isPhoneValid"
->
-  Checkout
-</button>
+              <div class="lesson-details">
+                <strong>Rs {{ lesson.price }}</strong>
+                <span>{{ lesson.spaces }} spaces left</span>
+              </div>
 
-<p v-if="orderSubmitted">
-  Thank you, {{ customerName }}! Your order has been submitted successfully.
-</p>
+              <button class="add-button"
+                @click="addToCart(lesson)"
+                :disabled="lesson.spaces === 0">
+                {{ lesson.spaces === 0 ? 'Fully Booked' : 'Add to Cart +' }}
+              </button>
+            </div>
 
-    <div v-for="(lesson, index) in cart" :key="index">
-    <h3>{{ lesson.subject }}</h3>
-    <p>Location: {{ lesson.location }}</p>
-    <p>Price: Rs {{ lesson.price }}</p>
+          </div>
+        </div>
 
-<button @click="removeFromCart(index)">
-  Remove
-</button>
+      </section>
+    </main>
+
+    
+    <main v-else class="cart-page">
+
+      <section class="cart-heading">
+        <p class="eyebrow">YOUR LEARNING JOURNEY</p>
+        <h1>Your Shopping Cart 🛒</h1>
+        <p>Review your selected lessons before checkout.</p>
+      </section>
+
+      <div v-if="cart.length === 0" class="empty-cart">
+        <h2>Your cart is empty </h2>
+        <p>Explore our lessons and find something exciting!</p>
+      </div>
+
+      <div v-else class="cart-layout">
+
+        <section class="cart-items">
+          <h2>Selected Lessons</h2>
+
+          <div v-for="(lesson, index) in cart"
+            :key="index" class="cart-item">
+
+            <div>
+              <h3>{{ lesson.subject }}</h3>
+              <p> {{ lesson.location }}</p>
+              <strong>Rs {{ lesson.price }}</strong>
+            </div>
+
+            <button class="remove-button"
+              @click="removeFromCart(index)">
+              Remove
+            </button>
+
+          </div>
+        </section>
+
+        <section class="checkout-card">
+          <h2>Checkout</h2>
+
+          <div class="total">
+            <span>Total amount</span>
+            <strong>Rs {{ cartTotal }}</strong>
+          </div>
+
+          <label for="customerName">Full Name</label>
+          <input
+            id="customerName"
+            type="text"
+            v-model="customerName"
+            placeholder="Enter your full name"
+          />
+
+          <p v-if="customerName && !isNameValid" class="error-message">
+            Please enter a name using letters only.
+          </p>
+
+          <label for="customerPhone">Phone Number</label>
+          <input
+            id="customerPhone"
+            type="text"
+            v-model="customerPhone"
+            placeholder="Enter your phone number"
+          />
+
+          <p v-if="customerPhone && !isPhoneValid" class="error-message">
+            Please enter digits only for your phone number.
+          </p>
+
+          <button class="checkout-button"
+            @click="checkout"
+            :disabled="cart.length === 0 || !isNameValid || !isPhoneValid">
+            Confirm Booking
+          </button>
+
+          <p v-if="orderSubmitted" class="success-message">
+             Thank you, {{ customerName }}! Your order has been submitted successfully.
+          </p>
+
+        </section>
+      </div>
+
+    </main>
+
+    <footer class="footer">
+      <p>LearnSpace © 2026 · Making learning exciting!</p>
+    </footer>
+
   </div>
 
 
-  </div>
 </template>
 
 <style scoped>
+
+
+.app-container {
+  min-height: 100vh;
+  background: #f7faf5;
+  color: #263d32;
+  font-family: 'Trebuchet MS', Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 8%;
+  background: white;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: bold;
+  color: #276749;
+  cursor: pointer;
+}
+
+.logo span {
+  color: #f4b942;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+.nav-link {
+  background: transparent;
+  border: none;
+  color: #62766a;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 10px 0;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: #276749;
+}
+
+.cart-button {
+  background: #276749;
+  color: white;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.cart-button.active {
+  background: #32845b;
+}
+
+.cart-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+
+
+.hero {
+  margin: 35px 8%;
+  padding: 55px 45px;
+  border-radius: 22px;
+  background: #dff1e5;
+}
+
+.eyebrow {
+  color: #38845e;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.hero h1,
+.cart-heading h1 {
+  font-size: 38px;
+  margin: 15px 0;
+}
+
+.hero h1 span {
+  color: #278456;
+}
+
+.hero p:last-child,
+.cart-heading > p:last-child {
+  color: #62766a;
+  line-height: 1.7;
+}
+
+
+.lessons-section {
+  margin: 50px 8%;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+.section-heading h2 {
+  margin-bottom: 5px;
+}
+
+.section-heading p {
+  color: #75847b;
+  margin-top: 5px;
+}
+
+.sorting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sorting label {
+  font-weight: bold;
+}
+
+.sorting select {
+  padding: 10px;
+  border: 1px solid #d5e2d8;
+  border-radius: 8px;
+  background: white;
+  color: #263d32;
+}
+
+
+.lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 25px;
+}
+
+.lesson-card {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.lesson-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.09);
+}
+
+.lesson-illustration {
+  height: 160px;
+  overflow: hidden;
+  background: #e3f3e8;
+}
+
+.lesson-illustration img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lesson-card:nth-child(4n + 2) .lesson-illustration {
+  background: #fff0d6;
+}
+
+.lesson-card:nth-child(4n + 3) .lesson-illustration {
+  background: #e2edff;
+}
+
+.lesson-card:nth-child(4n + 4) .lesson-illustration {
+  background: #f8e5ed;
+}
+
+.lesson-content {
+  padding: 20px;
+}
+
+.lesson-content h3 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.lesson-content p {
+  color: #75847b;
+  font-size: 14px;
+}
+
+.lesson-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 20px 0;
+  gap: 8px;
+}
+
+.lesson-details strong {
+  color: #276749;
+  font-size: 19px;
+}
+
+.lesson-details span {
+  font-size: 12px;
+  color: #75847b;
+}
+
+
+.add-button,
+.checkout-button {
+  width: 100%;
+  background: #32845b;
+  color: white;
+  border: none;
+  padding: 13px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.add-button:hover,
+.checkout-button:hover {
+  background: #246b47;
+}
+
+.add-button:disabled,
+.checkout-button:disabled {
+  background: #aab9af;
+  cursor: not-allowed;
+}
+
+
+.cart-page {
+  margin: 45px 8%;
+}
+
+.cart-heading {
+  margin-bottom: 35px;
+}
+
+.cart-layout {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 30px;
+  align-items: start;
+}
+
+.cart-items,
+.checkout-card,
+.empty-cart {
+  background: white;
+  padding: 25px;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 0;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.cart-item p {
+  color: #75847b;
+  font-size: 14px;
+}
+
+.remove-button {
+  background: #fff0ed;
+  color: #c45145;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.checkout-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.checkout-card label {
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.checkout-card input {
+  padding: 13px;
+  border: 1px solid #d5e2d8;
+  border-radius: 8px;
+  outline: none;
+}
+
+.checkout-card input:focus {
+  border-color: #32845b;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 0;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.total strong {
+  color: #276749;
+  font-size: 23px;
+}
+
+.error-message {
+  color: #c45145;
+  font-size: 12px;
+  margin: 0;
+}
+
+.success-message {
+  color: #276749;
+  background: #e3f3e8;
+  padding: 13px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+
+.footer {
+  text-align: center;
+  padding: 25px;
+  color: #75847b;
+  font-size: 13px;
+}
+
+
+@media (max-width: 700px) {
+  .navbar {
+    padding: 18px 5%;
+  }
+
+  .hero {
+    margin: 25px 5%;
+    padding: 35px 25px;
+  }
+
+  .hero h1,
+  .cart-heading h1 {
+    font-size: 29px;
+  }
+
+  .lessons-section,
+  .cart-page {
+    margin: 35px 5%;
+  }
+
+  .cart-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sorting {
+    width: 100%;
+  }
+
+  .sorting select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .nav-links {
+  gap: 10px;
+}
+
+.nav-link {
+  font-size: 12px;
+}
+
+.logo {
+  font-size: 20px;
+}
+
+.cart-button {
+  padding: 10px 13px;
+  font-size: 12px;
+}
+}
+
+
 </style>
