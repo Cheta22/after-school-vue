@@ -295,7 +295,7 @@ async function checkout() {
 
            <div class="lesson-illustration">
   <img
-    :src="`/images/${lesson.subject.toLowerCase().replaceAll(' ', '')}.jpg`"
+    :src="`https://after-school-backend-94r9.onrender.com/images/${lesson.subject.toLowerCase().replaceAll(' ', '')}.jpg`"
     :alt="lesson.subject"
   >
 </div>
