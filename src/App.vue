@@ -9,6 +9,7 @@ const showCart = ref(false)
 const customerName = ref('')
 const customerPhone = ref('')
 const orderSubmitted = ref(false)
+const lastCustomerName = ref('')
 
 
 
@@ -116,6 +117,8 @@ const sortedLessons = computed(() => {
 })
 
 function addToCart(lesson){
+ if (orderSubmitted.value) return
+
   if(lesson.spaces > 0){
     cart.value.push(lesson)
     lesson.spaces--
@@ -124,6 +127,8 @@ function addToCart(lesson){
 
 
 function removeFromCart(index) {
+  if (orderSubmitted.value) return
+
   const lesson = cart.value[index]
   lesson.spaces++
   cart.value.splice(index, 1)
@@ -131,6 +136,7 @@ function removeFromCart(index) {
 
 async function checkout() {
   try {
+    if (cart.value.length === 0 || orderSubmitted.value) return
     const order = {
       customerName: customerName.value,
       customerPhone: customerPhone.value,
@@ -174,8 +180,17 @@ async function checkout() {
     throw new Error('Failed to update lesson spaces')
   }
 }
+lastCustomerName.value = customerName.value
 
-    orderSubmitted.value = true
+function startNewOrder() {
+  orderSubmitted.value = false
+  lastCustomerName.value = ''
+}
+
+cart.value = []
+customerName.value = ''
+customerPhone.value = ''
+orderSubmitted.value = true
 
   } catch (error) {
     console.error('Error submitting order:', error)
@@ -195,7 +210,7 @@ async function checkout() {
     
 <nav class="navbar">
   <div class="logo" @click="showCart = false">
-    LearnSpace <span>✦</span>
+    LearnSpace <span></span>
   </div>
 
   <div class="nav-links">
@@ -326,15 +341,21 @@ async function checkout() {
     <main v-else class="cart-page">
 
       <section class="cart-heading">
-        <p class="eyebrow">YOUR LEARNING JOURNEY</p>
-        <h1>Your Shopping Cart 🛒</h1>
+        <p class="eyebrow">SHOP LESSONS</p>
+        <h1>Your Shopping Cart </h1>
         <p>Review your selected lessons before checkout.</p>
       </section>
 
-      <div v-if="cart.length === 0" class="empty-cart">
-        <h2>Your cart is empty </h2>
-        <p>Explore our lessons and find something exciting!</p>
+      <div v-if="orderSubmitted" class="success-message">
+      <h2>Thank you, {{ lastCustomerName }}!</h2>
+      <p>Your order has been submitted successfully.</p>
+      <button @click="startNewOrder">Continue Shopping</button>
       </div>
+
+     <div v-else-if="cart.length === 0" class="empty-cart">
+    <h2>Your cart is empty</h2>
+    <p>Explore more lessons on the home page</p>
+    </div>
 
       <div v-else class="cart-layout">
 
@@ -396,17 +417,13 @@ async function checkout() {
             Confirm Booking
           </button>
 
-          <p v-if="orderSubmitted" class="success-message">
-             Thank you, {{ customerName }}! Your order has been submitted successfully.
-          </p>
-
         </section>
       </div>
 
     </main>
 
     <footer class="footer">
-      <p>LearnSpace © 2026 · Making learning exciting!</p>
+      <p>LearnSpace © 2026 - Shop for lessons</p>
     </footer>
 
   </div>
