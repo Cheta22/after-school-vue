@@ -182,10 +182,6 @@ async function checkout() {
 }
 lastCustomerName.value = customerName.value
 
-function startNewOrder() {
-  orderSubmitted.value = false
-  lastCustomerName.value = ''
-}
 
 cart.value = []
 customerName.value = ''
@@ -222,13 +218,6 @@ orderSubmitted.value = true
     </button>
 
     <button
-      class="nav-link"
-      :class="{ active: !showCart }"
-      @click="showCart = false">
-      Explore Lessons
-    </button>
-
-    <button
       class="cart-button"
       :class="{ active: showCart }"
       @click="showCart = true"
@@ -243,9 +232,9 @@ orderSubmitted.value = true
     <main v-if="!showCart">
 
       <section class="hero">
-        <p class="eyebrow">LEARN • EXPLORE • GROW</p>
-        <h1>Discover something <span>new today!</span></h1>
-        <p>Explore exciting after-school lessons and develop skills that last a lifetime.</p>
+        <p class="eyebrow">EXPLORE LESSONS</p>
+        <h1>Book lessons <span>today!</span></h1>
+        <p>Explore after-school lessons with listed prices.</p>
       </section>
 
       
@@ -349,7 +338,6 @@ orderSubmitted.value = true
       <div v-if="orderSubmitted" class="success-message">
       <h2>Thank you, {{ lastCustomerName }}!</h2>
       <p>Your order has been submitted successfully.</p>
-      <button @click="startNewOrder">Continue Shopping</button>
       </div>
 
      <div v-else-if="cart.length === 0" class="empty-cart">
