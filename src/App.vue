@@ -38,7 +38,7 @@ async function fetchLessons() {
     const response = await fetch('https://after-school-backend-94r9.onrender.com/lessons')
 
     if (!response.ok) {
-      throw new Error('Failed to fetch lessons')
+      throw new Error(' lessons fetch failed')
     }
 
     lessons.value = await response.json()
@@ -53,11 +53,11 @@ async function fetchTeachers() {
     const response = await fetch('https://after-school-backend-94r9.onrender.com/teachers')
 
     if (!response.ok) {
-      throw new Error('Failed to fetch teachers')
+      throw new Error('teachers fetch failed')
     }
 
     teachers.value = await response.json()
-    alert(JSON.stringify(teachers.value))
+   
 
   } catch (error) {
     console.error('Error fetching teachers:', error)
@@ -306,7 +306,7 @@ orderSubmitted.value = true
 
             <div class="lesson-content">
               <h3>{{ lesson.subject }}</h3>
-              <p> {{ lesson.location }}</p>
+              <p>Location: {{ lesson.location }}</p>
 
               <div class="lesson-details">
                 <strong>Rs {{ lesson.price }}</strong>
