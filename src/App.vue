@@ -226,7 +226,7 @@ orderSubmitted.value = true
     <button
       class="nav-link"
       :class="{ active: !showCart }"
-      @click="showCart = false">
+      @click="showCart = false; orderSubmitted = false">
       Home
     </button>
 
