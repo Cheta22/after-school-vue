@@ -35,7 +35,7 @@ const searchQuery = ref('')
 
 async function fetchLessons() {
   try {
-    const response = await fetch('https://after-school-backend-94r9.onrender.com/lessons')
+    const response = await fetch('https://m01109682-after-school.onrender.com/lessons')
 
     if (!response.ok) {
       throw new Error(' lessons fetch failed')
@@ -50,7 +50,7 @@ async function fetchLessons() {
 
 async function fetchTeachers() {
   try {
-    const response = await fetch('https://after-school-backend-94r9.onrender.com/teachers')
+    const response = await fetch('https://m01109682-after-school.onrender.com/teachers')
 
     if (!response.ok) {
       throw new Error('teachers fetch failed')
@@ -79,7 +79,7 @@ async function searchLessons() {
     }
 
     const response = await fetch(
-      `https://after-school-backend-94r9.onrender.com/search?q=${encodeURIComponent(searchQuery.value)}`
+      `https://m01109682-after-school.onrender.com/search?q=${encodeURIComponent(searchQuery.value)}`
     )
 
     if (!response.ok) {
@@ -137,18 +137,31 @@ function removeFromCart(index) {
 async function checkout() {
   try {
     if (cart.value.length === 0 || orderSubmitted.value) return
+
+    const groupedLessons = cart.value.reduce((grouped, lesson) =>{
+      const existingLesson = grouped.find(item => item.id === lesson.id)
+
+      if(existingLesson){
+        existingLesson.quantity++
+      }else{
+        grouped.push({
+          id: lesson.id,
+          subject: lesson.subject,
+          price: lesson.price,
+          quantity: 1
+        })
+      }
+      return  grouped
+    }, [])
+
     const order = {
       customerName: customerName.value,
       customerPhone: customerPhone.value,
-      lessons: cart.value.map(lesson => ({
-        id: lesson.id,
-        subject: lesson.subject,
-        price: lesson.price
-      })),
+      lessons: groupedLessons,
       total: cartTotal.value
     }
 
-    const response = await fetch('https://after-school-backend-94r9.onrender.com/orders', {
+    const response = await fetch('https://m01109682-after-school.onrender.com/orders', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -165,7 +178,7 @@ async function checkout() {
     for (const id of uniqueLessons) {
   const lesson = lessons.value.find(item => item.id === id)
 
-  const updateResponse = await fetch(`https://after-school-backend-94r9.onrender.com/lessons/${id}`, {
+  const updateResponse = await fetch(`https://m01109682-after-school.onrender.com/lessons/${id}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json'
@@ -188,10 +201,10 @@ customerName.value = ''
 customerPhone.value = ''
 orderSubmitted.value = true
 
-  } catch (error) {
-    console.error('Error submitting order:', error)
-    alert('Something went wrong. Please try again.')
-  }
+ } catch (error) {
+  console.error('Error submitting order:', error)
+  alert(error.message)
+}
 }
 
 
@@ -299,7 +312,7 @@ orderSubmitted.value = true
 
            <div class="lesson-illustration">
   <img
-    :src="`https://after-school-backend-94r9.onrender.com/images/${lesson.subject.toLowerCase().replaceAll(' ', '')}.jpg`"
+    :src="`https://m01109682-after-school.onrender.com/images/${lesson.subject.toLowerCase().replaceAll(' ', '')}.jpg`"
     :alt="lesson.subject"
   >
 </div>
