@@ -235,7 +235,7 @@ orderSubmitted.value = true
       :class="{ active: showCart }"
       @click="showCart = true"
       :disabled="cart.length === 0">
-      🛒 Cart ({{ cart.length }})
+       Cart ({{ cart.length }})
     </button>
   </div>
 </nav>
