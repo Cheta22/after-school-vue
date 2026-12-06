@@ -1,3 +1,24 @@
+CST3144 - FULL STACK DEVELOPMENT COURSEWORK
+
+STUDENT INFORMATION
+STUDENT NUMBER: M01109682
+MODULE: CST3144 FULL STACK DEVELOPMENT
+PROJECT: AFTER SCHOOL ACTIVITIES
+
+
+FRONTEND
+GITHUB REPOSITORY: https://github.com/Cheta22/after-school-vue
+GITHUB PAGES: https://cheta22.github.io/after-school-vue/
+
+BACKEND
+GITHUB REPOSITORY: https://github.com/Cheta22/after-school-backend
+RENDER LESSONS API: https://m01109682-after-school.onrender.com/lessons 
+
+
+
+
+
+
 # after-school-vue
 
 This template should help get you started developing with Vue 3 in Vite.
