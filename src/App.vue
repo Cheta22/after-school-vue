@@ -424,7 +424,7 @@ orderSubmitted.value = true
     </main>
 
     <footer class="footer">
-      <p>LearnSpace © 2026 - Shop for lessons</p>
+      <p>LearnSpace @ 2026 - Shop for lessons</p>
     </footer>
 
   </div>
